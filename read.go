@@ -1,0 +1,46 @@
+package ninep
+
+import "encoding/binary"
+
+type Tread struct {
+	Header
+	Fid   uint32
+	Off   uint64
+	Count uint32
+}
+
+func (t *Tread) Type() byte { return tread }
+func (t *Tread) Size() int  { return 4 + 8 + 4 }
+
+func (t *Tread) Encode(b []byte) error {
+	binary.LittleEndian.PutUint32(b, t.Fid)
+	binary.LittleEndian.PutUint64(b[4:], t.Off)
+	binary.LittleEndian.PutUint32(b[12:], t.Count)
+	return nil
+}
+
+func (t *Tread) Decode(b []byte) error {
+	t.Fid = binary.LittleEndian.Uint32(b)
+	t.Off = binary.LittleEndian.Uint64(b[4:])
+	t.Count = binary.LittleEndian.Uint32(b[12:])
+	return nil
+}
+
+type Rread struct {
+	Header
+	Data []byte
+}
+
+func (r *Rread) Type() byte { return rread }
+func (r *Rread) Size() int  { return 4 + len(r.Data) }
+
+func (r *Rread) Encode(b []byte) error {
+	binary.LittleEndian.PutUint32(b, uint32(len(r.Data)))
+	copy(b[4:], r.Data)
+	return nil
+}
+
+func (r *Rread) Decode(b []byte) error {
+	r.Data = b[4:]
+	return nil
+}

@@ -1,0 +1,41 @@
+package ninep
+
+import "encoding/binary"
+
+type Tattach struct {
+	Header
+	Fid   uint32
+	Afid  uint32
+	Uname string
+	Aname string
+}
+
+func (t *Tattach) Type() byte { return tattach }
+
+func (t *Tattach) Size() int {
+	return 4 + 4 + 2 + len(t.Uname) + 2 + len(t.Aname)
+}
+
+func (t *Tattach) Encode(b []byte) error {
+	binary.LittleEndian.PutUint32(b, t.Fid)
+	binary.LittleEndian.PutUint32(b[4:], t.Afid)
+	n := PutStr(b[8:], t.Uname)
+	PutStr(b[8+n:], t.Aname)
+	return nil
+}
+
+func (t *Tattach) Decode(b []byte) error {
+	t.Fid = binary.LittleEndian.Uint32(b)
+	t.Afid = binary.LittleEndian.Uint32(b[4:])
+	var n int
+	n, t.Uname = GetStr(b[8:])
+	_, t.Aname = GetStr(b[8+n:])
+	return nil
+}
+
+type Rattach struct {
+	Header
+	Qid
+}
+
+func (r *Rattach) Type() byte { return rattach }
