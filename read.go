@@ -3,14 +3,15 @@ package ninep
 import "encoding/binary"
 
 type Tread struct {
-	Header
+	tag   uint16
 	Fid   uint32
 	Off   uint64
 	Count uint32
 }
 
-func (t *Tread) Type() byte { return tread }
-func (t *Tread) Size() int  { return 4 + 8 + 4 }
+func (t *Tread) Size() int   { return 4 + 8 + 4 }
+func (t *Tread) Type() byte  { return tread }
+func (t *Tread) Tag() uint16 { return t.tag }
 
 func (t *Tread) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
@@ -27,12 +28,13 @@ func (t *Tread) Decode(b []byte) error {
 }
 
 type Rread struct {
-	Header
+	tag  uint16
 	Data []byte
 }
 
-func (r *Rread) Type() byte { return rread }
-func (r *Rread) Size() int  { return 4 + len(r.Data) }
+func (r *Rread) Size() int   { return 4 + len(r.Data) }
+func (r *Rread) Type() byte  { return rread }
+func (r *Rread) Tag() uint16 { return r.tag }
 
 func (r *Rread) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, uint32(len(r.Data)))

@@ -21,11 +21,12 @@ func GetStr(b []byte) (int, string) {
 }
 
 type Rerror struct {
-	Header
+	tag uint16
 	Err string
 }
 
-func (r *Rerror) Size() int             { return 2 + len(r.Err) }
 func (r *Rerror) Type() byte            { return rerror }
+func (r *Rerror) Tag() uint16           { return r.tag }
+func (r *Rerror) Size() int             { return 2 + len(r.Err) }
 func (r *Rerror) Encode(b []byte) error { PutStr(b, r.Err); return nil }
 func (r *Rerror) Decode(b []byte) error { _, r.Err = GetStr(b); return nil }

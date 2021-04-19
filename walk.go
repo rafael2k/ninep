@@ -3,13 +3,14 @@ package ninep
 import "encoding/binary"
 
 type Twalk struct {
-	Header
+	tag    uint16
 	Fid    uint32
 	NewFid uint32
 	Names  []string
 }
 
-func (t *Twalk) Type() byte { return twalk }
+func (t *Twalk) Type() byte  { return twalk }
+func (t *Twalk) Tag() uint16 { return t.tag }
 
 func (t *Twalk) Size() int {
 	s := 4 + 4 + 2
@@ -45,12 +46,13 @@ func (t *Twalk) Decode(src []byte) error {
 }
 
 type Rwalk struct {
-	Header
+	tag  uint16
 	Qids []Qid
 }
 
-func (r *Rwalk) Type() byte { return rwalk }
-func (r *Rwalk) Size() int  { return 2 + 13*len(r.Qids) }
+func (r *Rwalk) Size() int   { return 2 + 13*len(r.Qids) }
+func (r *Rwalk) Type() byte  { return rwalk }
+func (r *Rwalk) Tag() uint16 { return r.tag }
 
 func (r *Rwalk) Encode(dst []byte) error {
 	binary.LittleEndian.PutUint16(dst, uint16(len(r.Qids)))

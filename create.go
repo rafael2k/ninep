@@ -3,15 +3,16 @@ package ninep
 import "encoding/binary"
 
 type Tcreate struct {
-	Header
+	tag  uint16
 	Fid  uint32
 	Name string
 	Perm uint32
 	Mode byte
 }
 
-func (t *Tcreate) Type() byte { return tcreate }
-func (t *Tcreate) Size() int  { return 4 + 2 + len(t.Name) + 4 + 1 }
+func (t *Tcreate) Type() byte  { return tcreate }
+func (t *Tcreate) Tag() uint16 { return t.tag }
+func (t *Tcreate) Size() int   { return 4 + 2 + len(t.Name) + 4 + 1 }
 
 func (t *Tcreate) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
@@ -31,13 +32,14 @@ func (t *Tcreate) Decode(b []byte) error {
 }
 
 type Rcreate struct {
-	Header
+	tag uint16
 	Qid
 	IOUnit uint32
 }
 
-func (r *Rcreate) Size() int  { return r.Qid.Size() + 4 }
-func (r *Rcreate) Type() byte { return rcreate }
+func (r *Rcreate) Size() int   { return r.Qid.Size() + 4 }
+func (r *Rcreate) Tag() uint16 { return r.tag }
+func (r *Rcreate) Type() byte  { return rcreate }
 
 func (r *Rcreate) Encode(b []byte) error {
 	r.Qid.Encode(b)

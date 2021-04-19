@@ -3,13 +3,14 @@ package ninep
 import "encoding/binary"
 
 type Topen struct {
-	Header
+	tag   uint16
 	Fid   uint32
 	OMode byte
 }
 
-func (t *Topen) Size() int  { return 5 }
-func (t *Topen) Type() byte { return topen }
+func (t *Topen) Size() int   { return 5 }
+func (t *Topen) Type() byte  { return topen }
+func (t *Topen) Tag() uint16 { return t.tag }
 
 func (t *Topen) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
@@ -24,13 +25,14 @@ func (t *Topen) Decode(data []byte) error {
 }
 
 type Ropen struct {
-	Header
+	tag uint16
 	Qid
 	IOUnit uint32
 }
 
-func (r *Ropen) Size() int  { return r.Qid.Size() + 4 }
-func (r *Ropen) Type() byte { return ropen }
+func (r *Ropen) Size() int   { return r.Qid.Size() + 4 }
+func (r *Ropen) Type() byte  { return ropen }
+func (r *Ropen) Tag() uint16 { return r.tag }
 
 func (r *Ropen) Encode(b []byte) error {
 	r.Qid.Encode(b)

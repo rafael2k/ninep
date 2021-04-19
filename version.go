@@ -8,9 +8,12 @@ const Ninep2020 = "9P2020"
 //Version coresponds to the Tversion and Rversion
 //message types.
 type Version struct {
+	tag     uint16
 	IOUnit  uint32
 	Version string
 }
+
+func (v *Version) Tag() uint16 { return v.tag }
 
 func (v *Version) Size() int {
 	return 4 + 2 + len(v.Version)
@@ -29,13 +32,15 @@ func (v *Version) Decode(data []byte) error {
 }
 
 type Tversion struct {
-	Header
-	Version
-}
-type Rversion struct {
-	Header
+	rf respFunc
 	Version
 }
 
-func (t *Tversion) Type() byte { return tversion }
+func (t *Tversion) Type() byte                      { return tversion }
+func (t *Tversion) Respond(r *Rversion, err string) { t.rf(t, r, err) }
+
+type Rversion struct {
+	Version
+}
+
 func (r *Rversion) Type() byte { return rversion }

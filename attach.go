@@ -3,14 +3,15 @@ package ninep
 import "encoding/binary"
 
 type Tattach struct {
-	Header
+	tag   uint16
 	Fid   uint32
 	Afid  uint32
 	Uname string
 	Aname string
 }
 
-func (t *Tattach) Type() byte { return tattach }
+func (t *Tattach) Type() byte  { return tattach }
+func (t *Tattach) Tag() uint16 { return t.tag }
 
 func (t *Tattach) Size() int {
 	return 4 + 4 + 2 + len(t.Uname) + 2 + len(t.Aname)
@@ -34,8 +35,9 @@ func (t *Tattach) Decode(b []byte) error {
 }
 
 type Rattach struct {
-	Header
+	tag uint16
 	Qid
 }
 
-func (r *Rattach) Type() byte { return rattach }
+func (r *Rattach) Tag() uint16 { return r.tag }
+func (r *Rattach) Type() byte  { return rattach }
