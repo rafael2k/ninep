@@ -6,7 +6,7 @@ import (
 )
 
 func TestVersion(t *testing.T) {
-	v := &Tversion{nil, Version{tag: 0, IOUnit: 8192, Version: Ninep2020}}
+	v := &Tversion{nil, Version{tag: 0, IOUnit: 8192, Version: Ninep2000}}
 	b := make([]byte, v.Size())
 	v.Encode(b)
 

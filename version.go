@@ -2,8 +2,8 @@ package ninep
 
 import "encoding/binary"
 
-//Ninep2020 is the latest version of 9p.
-const Ninep2020 = "9P2020"
+//Ninep2000 is the latest version of 9p.
+const Ninep2000 = "9P2000"
 
 //Version coresponds to the Tversion and Rversion
 //message types.

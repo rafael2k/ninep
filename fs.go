@@ -137,8 +137,8 @@ func (s *Srv) loop(rw io.ReadWriter) {
 }
 
 func (s *Srv) version(t *Tversion) {
-	if t.Version.Version != Ninep2020 {
-		t.Respond(nil, "version != 9P2020")
+	if t.Version.Version != Ninep2000 {
+		t.Respond(nil, "version != 9P2000")
 		return
 	}
 	if t.tag != NoTag {
