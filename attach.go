@@ -3,6 +3,7 @@ package ninep
 import "encoding/binary"
 
 type Tattach struct {
+	rf    respFunc
 	tag   uint16
 	Fid   uint32
 	Afid  uint32
@@ -12,6 +13,13 @@ type Tattach struct {
 
 func (t *Tattach) Type() byte  { return tattach }
 func (t *Tattach) Tag() uint16 { return t.tag }
+
+func (t *Tattach) Respond(r *Rattach, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 func (t *Tattach) Size() int {
 	return 4 + 4 + 2 + len(t.Uname) + 2 + len(t.Aname)

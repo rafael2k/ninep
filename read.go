@@ -3,6 +3,7 @@ package ninep
 import "encoding/binary"
 
 type Tread struct {
+	rf    respFunc
 	tag   uint16
 	Fid   uint32
 	Off   uint64
@@ -12,6 +13,13 @@ type Tread struct {
 func (t *Tread) Size() int   { return 4 + 8 + 4 }
 func (t *Tread) Type() byte  { return tread }
 func (t *Tread) Tag() uint16 { return t.tag }
+
+func (t *Tread) Respond(r *Rread, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 func (t *Tread) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)

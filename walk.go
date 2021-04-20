@@ -3,6 +3,7 @@ package ninep
 import "encoding/binary"
 
 type Twalk struct {
+	rf     respFunc
 	tag    uint16
 	Fid    uint32
 	NewFid uint32
@@ -11,6 +12,13 @@ type Twalk struct {
 
 func (t *Twalk) Type() byte  { return twalk }
 func (t *Twalk) Tag() uint16 { return t.tag }
+
+func (t *Twalk) Respond(r *Rwalk, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 func (t *Twalk) Size() int {
 	s := 4 + 4 + 2

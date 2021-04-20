@@ -3,6 +3,7 @@ package ninep
 import "encoding/binary"
 
 type Topen struct {
+	rf    respFunc
 	tag   uint16
 	Fid   uint32
 	OMode byte
@@ -11,6 +12,13 @@ type Topen struct {
 func (t *Topen) Size() int   { return 5 }
 func (t *Topen) Type() byte  { return topen }
 func (t *Topen) Tag() uint16 { return t.tag }
+
+func (t *Topen) Respond(r *Ropen, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 func (t *Topen) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)

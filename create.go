@@ -3,6 +3,7 @@ package ninep
 import "encoding/binary"
 
 type Tcreate struct {
+	rf   respFunc
 	tag  uint16
 	Fid  uint32
 	Name string
@@ -13,6 +14,13 @@ type Tcreate struct {
 func (t *Tcreate) Type() byte  { return tcreate }
 func (t *Tcreate) Tag() uint16 { return t.tag }
 func (t *Tcreate) Size() int   { return 4 + 2 + len(t.Name) + 4 + 1 }
+
+func (t *Tcreate) Respond(r *Rcreate, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 func (t *Tcreate) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)

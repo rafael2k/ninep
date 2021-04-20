@@ -36,8 +36,14 @@ type Tversion struct {
 	Version
 }
 
-func (t *Tversion) Type() byte                      { return tversion }
-func (t *Tversion) Respond(r *Rversion, err string) { t.rf(t, r, err) }
+func (t *Tversion) Type() byte { return tversion }
+
+func (t *Tversion) Respond(r *Rversion, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 type Rversion struct {
 	Version

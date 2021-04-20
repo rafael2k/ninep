@@ -3,6 +3,7 @@ package ninep
 import "encoding/binary"
 
 type Twrite struct {
+	rf   respFunc
 	tag  uint16
 	Fid  uint32
 	Off  uint64
@@ -12,6 +13,13 @@ type Twrite struct {
 func (t *Twrite) Size() int   { return 4 + 8 + 4 + len(t.Data) }
 func (t *Twrite) Type() byte  { return twrite }
 func (t *Twrite) Tag() uint16 { return t.tag }
+
+func (t *Twrite) Respond(r *Rwrite, err string) {
+	if r != nil {
+		r.tag = t.tag
+	}
+	t.rf(t, r, err)
+}
 
 func (t *Twrite) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
