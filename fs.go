@@ -10,6 +10,7 @@ import (
 type FS interface {
 	Attach(t *Tattach)
 	Walk(cur *Qid, next string) *Qid
+	Create(t *Tcreate)
 	Open(t *Topen, q *Qid)
 	Write(t *Twrite, q *Qid)
 	Read(t *Tread, q *Qid)
@@ -187,6 +188,7 @@ func (s *Srv) readLoop(from io.Reader) {
 		case tcreate:
 			t := &Tcreate{rf: s.rf, tag: tag}
 			t.Decode(b)
+			s.fs.Create(t)
 		case topen:
 			t := &Topen{rf: s.rf, tag: tag}
 			t.Decode(b)
