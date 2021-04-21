@@ -48,6 +48,22 @@ func NewSrv(fs FS) *Srv {
 	s.flushed = make(map[uint16]struct{})
 	return s
 }
+func (s *Srv) getQid(t Message, fid uint32) *Qid {
+	s.fml.RLock()
+	qid, ok := s.fm[fid]
+	s.fml.RUnlock()
+	if !ok {
+		s.rf(t, nil, "invalid fid")
+		return nil
+	}
+	return &qid
+}
+
+func (s *Srv) setQid(fid uint32, q Qid) {
+	s.fml.Lock()
+	s.fm[fid] = Qid
+	s.fml.Unlock()
+}
 
 const headerSize = 4 + 1 + 2
 const NoTag = 65535
@@ -101,24 +117,16 @@ func (s *Srv) respFunc() respFunc {
 		case *Rversion, *Rflush, *Rread, *Rwrite, *Rclunk, *Rremove, *Rstat, *Rwstat:
 		case *Rattach:
 			ta := t.(*Tattach)
-			s.fml.Lock()
-			s.fm[ta.Fid] = v.Qid
-			s.fml.Unlock()
+			s.setQid(ta.Fid, v.Qid)
 		case *Rauth:
 			ta := t.(*Tauth)
-			s.fml.Lock()
-			s.fm[ta.Afid] = v.Qid
-			s.fml.Unlock()
+			s.setQid(ta.Fid, v.Qid)
 		case *Rcreate:
 			tc := t.(*Tcreate)
-			s.fml.Lock()
-			s.fm[tc.Fid] = v.Qid
-			s.fml.Unlock()
+			s.setQid(tc.Fid, v.Qid)
 		case *Ropen:
 			tp := t.(*Topen)
-			s.fml.Lock()
-			s.fm[tp.Fid] = v.Qid
-			s.fml.Unlock()
+			s.setQid(tp.Fid, v.Qid)
 		case *Rwalk:
 			tw := t.(*Twalk)
 			s.fml.Lock()
@@ -142,17 +150,6 @@ func (s *Srv) respFunc() respFunc {
 	}
 }
 
-func (s *Srv) getQid(t Message, fid uint32) *Qid {
-	s.fml.RLock()
-	qid, ok := s.fm[fid]
-	s.fml.RUnlock()
-	if !ok {
-		s.rf(t, nil, "invalid fid")
-		return nil
-	}
-	return &qid
-}
-
 func (s *Srv) readLoop(from io.Reader) {
 	var sb [headerSize]byte
 	defer close(s.ch)
@@ -162,7 +159,6 @@ func (s *Srv) readLoop(from io.Reader) {
 		}
 		size := binary.LittleEndian.Uint32(sb[:])
 		typ := sb[4]
-		log.Printf("incoming type: %d\n", typ)
 		tag := binary.LittleEndian.Uint16(sb[5:])
 		b := make([]byte, size-headerSize)
 		if _, err := io.ReadFull(from, b); err != nil {
