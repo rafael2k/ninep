@@ -1,6 +1,11 @@
 package ninep
 
+import (
+	"fmt"
+)
+
 type testfs struct {
+	i int
 }
 
 func (e *testfs) Attach(t *Tattach) {
@@ -42,7 +47,7 @@ func (e *testfs) Read(t *Tread, q *Qid) {
 		t.Respond(nil, "file does not exist")
 		return
 	}
-	readbuf(t, []byte(message))
+	readbuf(t, []byte(fmt.Sprintf("You are lucky number %d\n", e.i)))
 }
 
 func (e *testfs) Write(t *Twrite, q *Qid)   { t.Respond(nil, "not implemented") }
@@ -50,11 +55,13 @@ func (e *testfs) Stat(t *Tstat, q *Qid)     { t.Respond(nil, "not implemented") 
 func (e *testfs) Wstat(t *Twstat, q *Qid)   { t.Respond(nil, "not implemented") }
 func (e *testfs) Remove(t *Tremove, q *Qid) { t.Respond(nil, "not implemented") }
 func (e *testfs) Clunk(t *Tclunk, q *Qid)   { t.Respond(nil, "not implemented") }
+func (e *testfs) Create(t *Tcreate, q *Qid) { t.Respond(nil, "not implemented") }
 
 /*
 //works but needs to be made automatic
 func TestSrv(t *testing.T) {
-	srv := NewSrv(&testfs{})
+	i := 0
+	srv := NewSrv(func() FS { i++; return &testfs{i} })
 	srv.Chatty9P = true
 	l, err := net.Listen("tcp", ":9999")
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 type FS interface {
 	Attach(t *Tattach)
 	Walk(cur *Qid, next string) *Qid
-	Create(t *Tcreate)
+	Create(t *Tcreate, q *Qid)
 	Open(t *Topen, q *Qid)
 	Write(t *Twrite, q *Qid)
 	Read(t *Tread, q *Qid)
@@ -20,14 +20,15 @@ type FS interface {
 	Clunk(t *Tclunk, q *Qid)
 }
 
+type FSMaker func() FS
+
 type Srv struct {
-	fs    FS
 	msize int
 
 	ch chan Message
 	rf respFunc
 
-	//fid management
+	//fid->Qid management
 	fm  map[uint32]Qid
 	fml *sync.RWMutex
 
@@ -35,33 +36,61 @@ type Srv struct {
 	flushed map[uint16]struct{}
 	flushl  *sync.Mutex
 
+	//session management
+	fsf      FSMaker
+	sessions map[uint32]FS
+	sessl    *sync.RWMutex
+
 	Chatty9P bool
 }
 
-func NewSrv(fs FS) *Srv {
-	s := &Srv{fs: fs}
-	s.ch = make(chan Message)
+func NewSrv(fsf FSMaker) *Srv {
+	s := &Srv{
+		ch: make(chan Message),
+
+		fm:  make(map[uint32]Qid),
+		fml: &sync.RWMutex{},
+
+		flushed: make(map[uint16]struct{}),
+		flushl:  &sync.Mutex{},
+
+		fsf:      fsf,
+		sessions: make(map[uint32]FS),
+		sessl:    &sync.RWMutex{},
+	}
 	s.rf = s.respFunc()
-	s.fml = &sync.RWMutex{}
-	s.flushl = &sync.Mutex{}
-	s.fm = make(map[uint32]Qid)
-	s.flushed = make(map[uint16]struct{})
 	return s
 }
-func (s *Srv) getQid(t Message, fid uint32) *Qid {
+
+func (s *Srv) newSession(fid uint32) FS {
+	s.sessl.Lock()
+	fs := s.fsf()
+	s.sessions[fid] = fs
+	s.sessl.Unlock()
+	return fs
+}
+
+func (s *Srv) getSess(t Message, fid uint32) (*Qid, FS) {
 	s.fml.RLock()
 	qid, ok := s.fm[fid]
 	s.fml.RUnlock()
 	if !ok {
 		s.rf(t, nil, "invalid fid")
-		return nil
+		return nil, nil
 	}
-	return &qid
+	s.sessl.RLock()
+	fs, ok := s.sessions[fid]
+	s.sessl.RUnlock()
+	if !ok {
+		//fool me twice, shame on me
+		panic("inconsistant state between qid and sess mapping")
+	}
+	return &qid, fs
 }
 
 func (s *Srv) setQid(fid uint32, q Qid) {
 	s.fml.Lock()
-	s.fm[fid] = Qid
+	s.fm[fid] = q
 	s.fml.Unlock()
 }
 
@@ -120,7 +149,7 @@ func (s *Srv) respFunc() respFunc {
 			s.setQid(ta.Fid, v.Qid)
 		case *Rauth:
 			ta := t.(*Tauth)
-			s.setQid(ta.Fid, v.Qid)
+			s.setQid(ta.Afid, v.Qid)
 		case *Rcreate:
 			tc := t.(*Tcreate)
 			s.setQid(tc.Fid, v.Qid)
@@ -128,21 +157,8 @@ func (s *Srv) respFunc() respFunc {
 			tp := t.(*Topen)
 			s.setQid(tp.Fid, v.Qid)
 		case *Rwalk:
-			tw := t.(*Twalk)
-			s.fml.Lock()
-			if len(tw.Names) == 0 {
-				oq, ok := s.fm[tw.Fid]
-				if !ok {
-					s.fml.Unlock()
-					s.ch <- &Rerror{tag: tw.tag, Err: "walk: oldfid does not exist"}
-					return
-				}
-				s.fm[tw.NewFid] = oq
-			} else {
-				newq := v.Qids[len(v.Qids)-1]
-				s.fm[tw.NewFid] = newq
-			}
-			s.fml.Unlock()
+			s.rwalk(t.(*Twalk), v)
+			return
 		default:
 			panic("missing case")
 		}
@@ -176,63 +192,67 @@ func (s *Srv) readLoop(from io.Reader) {
 		case tattach:
 			t := &Tattach{rf: s.rf, tag: tag}
 			t.Decode(b)
-			s.fs.Attach(t)
+			fs := s.newSession(t.Fid)
+			fs.Attach(t)
 		case twalk:
 			t := &Twalk{rf: s.rf, tag: tag}
 			t.Decode(b)
-			s.walk(t)
+			s.twalk(t)
 		case tcreate:
 			t := &Tcreate{rf: s.rf, tag: tag}
 			t.Decode(b)
-			s.fs.Create(t)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Create(t, q)
+			}
 		case topen:
 			t := &Topen{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Open(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Open(t, q)
 			}
 		case twrite:
 			t := &Twrite{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Write(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Write(t, q)
 			}
 		case tread:
 			t := &Tread{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Read(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Read(t, q)
 			}
 		case tstat:
 			t := &Tstat{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Stat(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Stat(t, q)
 			}
 		case twstat:
 			t := &Twstat{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Wstat(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Wstat(t, q)
 			}
 		case tremove:
 			t := &Tremove{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Remove(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Remove(t, q)
 			}
 		case tclunk:
 			t := &Tclunk{rf: s.rf, tag: tag}
 			t.Decode(b)
-			if q := s.getQid(t, t.Fid); q != nil {
-				s.fs.Clunk(t, q)
+			if q, fs := s.getSess(t, t.Fid); q != nil {
+				fs.Clunk(t, q)
 			}
 		case tflush:
-			t := &Tclunk{rf: s.rf, tag: tag}
+			t := &Tflush{rf: s.rf, tag: tag}
 			t.Decode(b)
 			s.flushl.Lock()
 			s.flushed[t.tag] = struct{}{}
 			s.flushl.Unlock()
+			t.Respond(&Rflush{}, "")
 		}
 	}
 }
@@ -255,7 +275,7 @@ func (s *Srv) version(t *Tversion) {
 	t.Respond(&Rversion{Version: t.Version}, "")
 }
 
-func (s *Srv) walk(t *Twalk) {
+func (s *Srv) twalk(t *Twalk) {
 	s.fml.RLock()
 	start, ok := s.fm[t.Fid]
 	s.fml.RUnlock()
@@ -263,10 +283,17 @@ func (s *Srv) walk(t *Twalk) {
 		t.Respond(nil, "start fid invalid")
 		return
 	}
+	s.sessl.RLock()
+	fs, ok := s.sessions[t.Fid]
+	s.sessl.RUnlock()
+	if !ok {
+		t.Respond(nil, "start fid invalid")
+		return
+	}
 	cur := &start
 	var out []Qid
 	for i := range t.Names {
-		n := s.fs.Walk(cur, t.Names[i])
+		n := fs.Walk(cur, t.Names[i])
 		if n == nil {
 			break
 		}
@@ -274,4 +301,31 @@ func (s *Srv) walk(t *Twalk) {
 		cur = n
 	}
 	t.Respond(&Rwalk{Qids: out}, "")
+}
+
+func (s *Srv) rwalk(t *Twalk, r *Rwalk) {
+	s.sessl.Lock()
+	os, ok := s.sessions[t.Fid]
+	if !ok {
+		s.sessl.Unlock()
+		s.ch <- &Rerror{tag: t.tag, Err: "walk: oldfid does not exist"}
+		return
+	}
+	s.sessions[t.NewFid] = os
+	s.sessl.Unlock()
+	s.fml.Lock()
+	if len(t.Names) == 0 {
+		oq, ok := s.fm[t.Fid]
+		if !ok {
+			s.fml.Unlock()
+			s.ch <- &Rerror{tag: t.tag, Err: "walk: oldfid does not exist"}
+			return
+		}
+		s.fm[t.NewFid] = oq
+	} else {
+		newq := r.Qids[len(r.Qids)-1]
+		s.fm[t.NewFid] = newq
+	}
+	s.fml.Unlock()
+	s.ch <- r
 }
