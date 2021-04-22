@@ -29,25 +29,12 @@ func (e *testfs) Open(t *Topen, q *Qid) {
 
 const message = "hello?\n"
 
-func readbuf(t *Tread, b []byte) {
-	count := int(t.Count)
-	off := int(t.Off)
-	if off >= len(b) {
-		t.Respond(&Rread{Data: []byte{}}, "")
-		return
-	}
-	if off+count > len(b) {
-		count = len(b) - off
-	}
-	t.Respond(&Rread{Data: b[off : off+count]}, "")
-}
-
 func (e *testfs) Read(t *Tread, q *Qid) {
 	if q.Path != 1 {
 		t.Respond(nil, "file does not exist")
 		return
 	}
-	readbuf(t, []byte(fmt.Sprintf("You are lucky number %d\n", e.i)))
+	Readbuf(t, []byte(fmt.Sprintf("You are lucky number %d\n", e.i)))
 }
 
 func (e *testfs) Write(t *Twrite, q *Qid)   { t.Respond(nil, "not implemented") }

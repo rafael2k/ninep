@@ -24,7 +24,7 @@ func (t *Tcreate) Respond(r *Rcreate, err string) {
 
 func (t *Tcreate) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
-	n := PutStr(b[4:], t.Name)
+	n := putStr(b[4:], t.Name)
 	binary.LittleEndian.PutUint32(b[4+n:], t.Perm)
 	b[4+4+n] = t.Mode
 	return nil
@@ -33,7 +33,7 @@ func (t *Tcreate) Encode(b []byte) error {
 func (t *Tcreate) Decode(b []byte) error {
 	t.Fid = binary.LittleEndian.Uint32(b)
 	var n int
-	n, t.Name = GetStr(b[4:])
+	n, t.Name = getStr(b[4:])
 	t.Perm = binary.LittleEndian.Uint32(b[4+n:])
 	t.Mode = b[4+4+n]
 	return nil

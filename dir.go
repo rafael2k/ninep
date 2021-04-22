@@ -55,13 +55,13 @@ func (d *Dir) Encode(b []byte) error {
 	binary.LittleEndian.PutUint64(b[33:], d.Len)
 	b = b[41:]
 
-	n := PutStr(b, d.Name)
+	n := putStr(b, d.Name)
 	b = b[n:]
-	n = PutStr(b, d.Uid)
+	n = putStr(b, d.Uid)
 	b = b[n:]
-	n = PutStr(b, d.Gid)
+	n = putStr(b, d.Gid)
 	b = b[n:]
-	PutStr(b, d.Muid)
+	putStr(b, d.Muid)
 
 	return nil
 }
@@ -78,13 +78,13 @@ func (d *Dir) Decode(data []byte) error {
 
 	var n int
 
-	n, d.Name = GetStr(data)
+	n, d.Name = getStr(data)
 	data = data[n:]
-	n, d.Uid = GetStr(data)
+	n, d.Uid = getStr(data)
 	data = data[n:]
-	n, d.Gid = GetStr(data)
+	n, d.Gid = getStr(data)
 	data = data[n:]
-	_, d.Muid = GetStr(data)
+	_, d.Muid = getStr(data)
 
 	return nil
 }

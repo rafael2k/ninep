@@ -26,16 +26,16 @@ func (t *Tauth) Size() int {
 
 func (t *Tauth) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Afid)
-	n := PutStr(b[4:], t.Uname)
-	PutStr(b[4+n:], t.Aname)
+	n := putStr(b[4:], t.Uname)
+	putStr(b[4+n:], t.Aname)
 	return nil
 }
 
 func (t *Tauth) Decode(data []byte) error {
 	t.Afid = binary.LittleEndian.Uint32(data)
 	var n int
-	n, t.Uname = GetStr(data[4:])
-	_, t.Aname = GetStr(data[4+n:])
+	n, t.Uname = getStr(data[4:])
+	_, t.Aname = getStr(data[4+n:])
 	return nil
 }
 

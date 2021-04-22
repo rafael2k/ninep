@@ -28,8 +28,8 @@ func (t *Tattach) Size() int {
 func (t *Tattach) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
 	binary.LittleEndian.PutUint32(b[4:], t.Afid)
-	n := PutStr(b[8:], t.Uname)
-	PutStr(b[8+n:], t.Aname)
+	n := putStr(b[8:], t.Uname)
+	putStr(b[8+n:], t.Aname)
 	return nil
 }
 
@@ -37,8 +37,8 @@ func (t *Tattach) Decode(b []byte) error {
 	t.Fid = binary.LittleEndian.Uint32(b)
 	t.Afid = binary.LittleEndian.Uint32(b[4:])
 	var n int
-	n, t.Uname = GetStr(b[8:])
-	_, t.Aname = GetStr(b[8+n:])
+	n, t.Uname = getStr(b[8:])
+	_, t.Aname = getStr(b[8+n:])
 	return nil
 }
 

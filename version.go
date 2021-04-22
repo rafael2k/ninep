@@ -21,13 +21,13 @@ func (v *Version) Size() int {
 
 func (v *Version) Encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, v.IOUnit)
-	PutStr(b[4:], v.Version)
+	putStr(b[4:], v.Version)
 	return nil
 }
 
 func (v *Version) Decode(data []byte) error {
 	v.IOUnit = binary.LittleEndian.Uint32(data)
-	_, v.Version = GetStr(data[4:])
+	_, v.Version = getStr(data[4:])
 	return nil
 }
 

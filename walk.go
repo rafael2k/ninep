@@ -34,7 +34,7 @@ func (t *Twalk) Encode(dst []byte) error {
 	binary.LittleEndian.PutUint16(dst[8:], uint16(len(t.Names)))
 	off := 10
 	for i := range t.Names {
-		off += PutStr(dst[off:], t.Names[i])
+		off += putStr(dst[off:], t.Names[i])
 	}
 	return nil
 }
@@ -47,7 +47,7 @@ func (t *Twalk) Decode(src []byte) error {
 	off := 10
 	n := 0
 	for i := range t.Names {
-		n, t.Names[i] = GetStr(src[off:])
+		n, t.Names[i] = getStr(src[off:])
 		off += n
 	}
 	return nil
