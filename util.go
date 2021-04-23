@@ -14,7 +14,7 @@ func getStr(b []byte) (int, string) {
 	return int(size) + 2, string(b[2 : 2+size])
 }
 
-func Readbuf(t *Tread, b []byte) {
+func ReadBuf(t *Tread, b []byte) {
 	count := int(t.Count)
 	off := int(t.Off)
 	if off >= len(b) {
@@ -25,4 +25,19 @@ func Readbuf(t *Tread, b []byte) {
 		count = len(b) - off
 	}
 	t.Respond(&Rread{Data: b[off : off+count]}, "")
+}
+
+func ReadDir(t *Tread, dirs []Dir) {
+	//This sucks
+	size := 0
+	for _, d := range dirs {
+		size += d.Size()
+	}
+	b := make([]byte, size)
+	n := 0
+	for _, d := range dirs {
+		d.Encode(b[n:])
+		n += d.Size()
+	}
+	ReadBuf(t, b)
 }

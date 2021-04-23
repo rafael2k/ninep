@@ -24,25 +24,23 @@ func (t *Tstat) Respond(r *Rstat, err string) {
 
 type Rstat struct {
 	tag uint16
-	Fid uint32
 	Dir
 }
 
-func (r *Rstat) Size() int   { return 4 + r.Dir.Size() }
+func (r *Rstat) Encode(b []byte) error {
+	binary.LittleEndian.PutUint16(b, uint16(r.Dir.Size()))
+	r.Dir.Encode(b[2:])
+	return nil
+}
+
+func (r *Rstat) Decode(b []byte) error {
+	r.Dir.Decode(b[2:])
+	return nil
+}
+
+func (r *Rstat) Size() int   { return 2 + r.Dir.Size() }
 func (r *Rstat) Type() byte  { return rstat }
 func (r *Rstat) Tag() uint16 { return r.tag }
-
-func (r *Rstat) Encode(dst []byte) error {
-	binary.LittleEndian.PutUint32(dst, r.Fid)
-	r.Dir.Encode(dst[4:])
-	return nil
-}
-
-func (r *Rstat) Decode(src []byte) error {
-	r.Fid = binary.LittleEndian.Uint32(src)
-	r.Dir.Decode(src[4:])
-	return nil
-}
 
 type Twstat struct {
 	rf  respFunc
@@ -64,13 +62,14 @@ func (t *Twstat) Respond(r *Rwstat, err string) {
 
 func (t *Twstat) Encode(dst []byte) error {
 	binary.LittleEndian.PutUint32(dst, t.Fid)
-	t.Dir.Encode(dst[4:])
+	binary.LittleEndian.PutUint16(dst[4:], uint16(t.Dir.Size()))
+	t.Dir.Encode(dst[6:])
 	return nil
 }
 
 func (t *Twstat) Decode(src []byte) error {
 	t.Fid = binary.LittleEndian.Uint32(src)
-	t.Dir.Decode(src[4:])
+	t.Dir.Decode(src[6:])
 	return nil
 }
 
