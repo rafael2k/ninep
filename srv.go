@@ -34,7 +34,7 @@ type Srv struct {
 }
 
 //NewSrv allocates a new Srv struct. For each new session
-//a new FS is substantiated through the fs function,
+//a new FS is substantiated through the fsf function,
 //this allows the FS to store session specific
 //state like attached usernames.
 func NewSrv(fsf FSMaker) *Srv {

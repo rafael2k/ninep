@@ -1,7 +1,7 @@
 package ninep
 
 //FS is the interface that 9p servers must satisfy to be used
-//with Srv. Each function that accepts a T* message has a
+//with Srv. Each function that accepts a T* message
 //is expected to call T*'s Respond method.
 //Respond takes the corespdonding R* message and
 //err string. If the err string is non empty then a Rerror is
