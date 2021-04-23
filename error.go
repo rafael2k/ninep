@@ -1,12 +1,12 @@
 package ninep
 
 type Rerror struct {
-	tag uint16
+	t   uint16
 	Err string
 }
 
-func (r *Rerror) Type() byte            { return rerror }
-func (r *Rerror) Tag() uint16           { return r.tag }
-func (r *Rerror) Size() int             { return 2 + len(r.Err) }
-func (r *Rerror) Encode(b []byte) error { putStr(b, r.Err); return nil }
-func (r *Rerror) Decode(b []byte) error { _, r.Err = getStr(b); return nil }
+func (r *Rerror) typ() byte            { return rerror }
+func (r *Rerror) tag() uint16           { return r.t }
+func (r *Rerror) size() int             { return 2 + len(r.Err) }
+func (r *Rerror) encode(b []byte) error { putStr(b, r.Err); return nil }
+func (r *Rerror) decode(b []byte) error { _, r.Err = getStr(b); return nil }

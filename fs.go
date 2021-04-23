@@ -1,331 +1,50 @@
 package ninep
 
-import (
-	"encoding/binary"
-	"io"
-	"log"
-	"sync"
-)
-
+//FS is the interface that 9p servers must satisfy to be used
+//with Srv. Each function that accepts a T* message has a
+//is expected to call T*'s Respond method.
+//Respond takes the corespdonding R* message and
+//err string. If the err string is non empty then a Rerror is
+//sent to the client with the string included as the error message
+//instead.
 type FS interface {
+	//Attach is the first message sent on a session, for which
+	//the root Qid should be returned. Attach and Walk are the
+	//only functions for which new Qid structs are allocated
+	//by the server.
 	Attach(t *Tattach)
+	//Walk is called multiple times for a single Twalk request,
+	//once for each walk elemenent within the message. For each
+	//call cur is set to the directory from which the walk is
+	//starting, with next being the path element that the client
+	//wishes to walk to within the directory. The return value
+	//should represent the Qid for the file identified by next
+	//or nil if the file does not exist.
 	Walk(cur *Qid, next string) *Qid
+
+	//The Qid passed to Create and Open both represent
+	//the directory for which the request is operating in.
+	//As a point of convention IOUnit should typcially be
+	//8192, the size of a plan9 cat(1) buffer.
 	Create(t *Tcreate, q *Qid)
 	Open(t *Topen, q *Qid)
-	Write(t *Twrite, q *Qid)
+
+	//For Read, Write, Stat, Wstat, and Remove. The Qid passed
+	//represents the specific file the client which to operate on.
+	//Read is also the message called for listing files within
+	//a directory, a helper function ReadDir is included for
+	//this case.
 	Read(t *Tread, q *Qid)
+	Write(t *Twrite, q *Qid)
 	Stat(t *Tstat, q *Qid)
 	Wstat(t *Twstat, q *Qid)
 	Remove(t *Tremove, q *Qid)
+
+	//Clunk is sent when the client no longer has any refrences
+	//open to a specific file to allow the server to perform
+	//clenup.
 	Clunk(t *Tclunk, q *Qid)
 }
 
+//See the Srv documentation
 type FSMaker func() FS
-
-type Srv struct {
-	msize int
-
-	ch chan Message
-	rf respFunc
-
-	//fid->Qid management
-	fm  map[uint32]Qid
-	fml *sync.RWMutex
-
-	//req management
-	flushed map[uint16]struct{}
-	flushl  *sync.Mutex
-
-	//session management
-	fsf      FSMaker
-	sessions map[uint32]FS
-	sessl    *sync.RWMutex
-
-	Chatty9P bool
-}
-
-func NewSrv(fsf FSMaker) *Srv {
-	s := &Srv{
-		ch: make(chan Message),
-
-		fm:  make(map[uint32]Qid),
-		fml: &sync.RWMutex{},
-
-		flushed: make(map[uint16]struct{}),
-		flushl:  &sync.Mutex{},
-
-		fsf:      fsf,
-		sessions: make(map[uint32]FS),
-		sessl:    &sync.RWMutex{},
-	}
-	s.rf = s.respFunc()
-	return s
-}
-
-func (s *Srv) newSession(fid uint32) FS {
-	s.sessl.Lock()
-	fs := s.fsf()
-	s.sessions[fid] = fs
-	s.sessl.Unlock()
-	return fs
-}
-
-func (s *Srv) getSess(t Message, fid uint32) (*Qid, FS) {
-	s.fml.RLock()
-	qid, ok := s.fm[fid]
-	s.fml.RUnlock()
-	if !ok {
-		s.rf(t, nil, "invalid fid")
-		return nil, nil
-	}
-	s.sessl.RLock()
-	fs, ok := s.sessions[fid]
-	s.sessl.RUnlock()
-	if !ok {
-		//fool me twice, shame on me
-		panic("inconsistant state between qid and sess mapping")
-	}
-	return &qid, fs
-}
-
-func (s *Srv) setQid(fid uint32, q Qid) {
-	s.fml.Lock()
-	s.fm[fid] = q
-	s.fml.Unlock()
-}
-
-const headerSize = 4 + 1 + 2
-const NoTag = 65535
-
-func (s *Srv) writeLoop(to io.Writer) {
-	for m := range s.ch {
-		if s.Chatty9P {
-			log.Println("<-", m)
-		}
-		var l uint32 = uint32(headerSize + m.Size())
-		b := make([]byte, l)
-		binary.LittleEndian.PutUint32(b, l)
-		b[4] = m.Type()
-		binary.LittleEndian.PutUint16(b[5:], m.Tag())
-		err := m.Encode(b[7:])
-		if err != nil {
-			log.Println("writeLoop:", err)
-			continue
-		}
-		if _, err = to.Write(b); err != nil {
-			log.Fatal("writeLoop:", err)
-		}
-	}
-}
-
-//Returns a callback function that can be used
-//for T* messages, checks for flushed messages
-//and caches fid <-> qid relations.
-func (s *Srv) respFunc() respFunc {
-	return func(t Message, r Message, err string) {
-		if s.Chatty9P {
-			log.Println("-> ", t)
-		}
-		s.flushl.Lock()
-		if _, ok := s.flushed[t.Tag()]; ok {
-			//client has flushed our request
-			//we take the time now to notify them that the
-			//tag can be used again.
-			//TODO: do this earlier and murder the request in flight
-			delete(s.flushed, t.Tag())
-			s.ch <- &Rflush{tag: t.Tag()}
-			s.flushl.Unlock()
-			return
-		}
-		s.flushl.Unlock()
-		if err != "" {
-			s.ch <- &Rerror{tag: t.Tag(), Err: err}
-			return
-		}
-		switch v := r.(type) {
-		case *Rversion, *Rflush, *Rread, *Rwrite, *Rclunk, *Rremove, *Rstat, *Rwstat:
-		case *Rattach:
-			ta := t.(*Tattach)
-			s.setQid(ta.Fid, v.Qid)
-		case *Rauth:
-			ta := t.(*Tauth)
-			s.setQid(ta.Afid, v.Qid)
-		case *Rcreate:
-			tc := t.(*Tcreate)
-			s.setQid(tc.Fid, v.Qid)
-		case *Ropen:
-			tp := t.(*Topen)
-			s.setQid(tp.Fid, v.Qid)
-		case *Rwalk:
-			s.rwalk(t.(*Twalk), v)
-			return
-		default:
-			panic("missing case")
-		}
-		s.ch <- r
-	}
-}
-
-func (s *Srv) readLoop(from io.Reader) {
-	var sb [headerSize]byte
-	defer close(s.ch)
-	for {
-		if _, err := io.ReadFull(from, sb[:]); err != nil {
-			log.Fatal("dispatchreq short read, connection state likely borked:", err)
-		}
-		size := binary.LittleEndian.Uint32(sb[:])
-		typ := sb[4]
-		tag := binary.LittleEndian.Uint16(sb[5:])
-		b := make([]byte, size-headerSize)
-		if _, err := io.ReadFull(from, b); err != nil {
-			log.Fatal("dispatchreq short read, connection state likely borked:", err)
-		}
-		switch typ {
-		case tversion:
-			t := &Tversion{rf: s.rf, Version: Version{tag: tag}}
-			t.Decode(b)
-			s.version(t)
-		case tauth:
-			t := &Tauth{rf: s.rf, tag: tag}
-			t.Decode(b)
-			t.Respond(nil, "authentication not required")
-		case tattach:
-			t := &Tattach{rf: s.rf, tag: tag}
-			t.Decode(b)
-			fs := s.newSession(t.Fid)
-			fs.Attach(t)
-		case twalk:
-			t := &Twalk{rf: s.rf, tag: tag}
-			t.Decode(b)
-			s.twalk(t)
-		case tcreate:
-			t := &Tcreate{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Create(t, q)
-			}
-		case topen:
-			t := &Topen{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Open(t, q)
-			}
-		case twrite:
-			t := &Twrite{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Write(t, q)
-			}
-		case tread:
-			t := &Tread{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Read(t, q)
-			}
-		case tstat:
-			t := &Tstat{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Stat(t, q)
-			}
-		case twstat:
-			t := &Twstat{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Wstat(t, q)
-			}
-		case tremove:
-			t := &Tremove{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Remove(t, q)
-			}
-		case tclunk:
-			t := &Tclunk{rf: s.rf, tag: tag}
-			t.Decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
-				fs.Clunk(t, q)
-			}
-		case tflush:
-			t := &Tflush{rf: s.rf, tag: tag}
-			t.Decode(b)
-			s.flushl.Lock()
-			s.flushed[t.tag] = struct{}{}
-			s.flushl.Unlock()
-			t.Respond(&Rflush{}, "")
-		}
-	}
-}
-
-func (s *Srv) loop(rw io.ReadWriter) {
-	go s.writeLoop(rw)
-	go s.readLoop(rw)
-}
-
-func (s *Srv) version(t *Tversion) {
-	if t.Version.Version != Ninep2000 {
-		t.Respond(nil, "version != 9P2000")
-		return
-	}
-	if t.tag != NoTag {
-		t.Respond(nil, "version: protocol botch: tag != NOTAG")
-		return
-	}
-	s.msize = int(t.Version.IOUnit)
-	t.Respond(&Rversion{Version: t.Version}, "")
-}
-
-func (s *Srv) twalk(t *Twalk) {
-	s.fml.RLock()
-	start, ok := s.fm[t.Fid]
-	s.fml.RUnlock()
-	if !ok {
-		t.Respond(nil, "start fid invalid")
-		return
-	}
-	s.sessl.RLock()
-	fs, ok := s.sessions[t.Fid]
-	s.sessl.RUnlock()
-	if !ok {
-		t.Respond(nil, "start fid invalid")
-		return
-	}
-	cur := &start
-	var out []Qid
-	for i := range t.Names {
-		n := fs.Walk(cur, t.Names[i])
-		if n == nil {
-			break
-		}
-		out = append(out, *n)
-		cur = n
-	}
-	t.Respond(&Rwalk{Qids: out}, "")
-}
-
-func (s *Srv) rwalk(t *Twalk, r *Rwalk) {
-	s.sessl.Lock()
-	os, ok := s.sessions[t.Fid]
-	if !ok {
-		s.sessl.Unlock()
-		s.ch <- &Rerror{tag: t.tag, Err: "walk: oldfid does not exist"}
-		return
-	}
-	s.sessions[t.NewFid] = os
-	s.sessl.Unlock()
-	s.fml.Lock()
-	if len(t.Names) == 0 {
-		oq, ok := s.fm[t.Fid]
-		if !ok {
-			s.fml.Unlock()
-			s.ch <- &Rerror{tag: t.tag, Err: "walk: oldfid does not exist"}
-			return
-		}
-		s.fm[t.NewFid] = oq
-	} else {
-		newq := r.Qids[len(r.Qids)-1]
-		s.fm[t.NewFid] = newq
-	}
-	s.fml.Unlock()
-	s.ch <- r
-}

@@ -32,12 +32,12 @@ const (
 	rwstat
 )
 
-type Message interface {
-	Size() int
-	Type() byte
-	Tag() uint16
-	Encode(dst []byte) error
-	Decode(src []byte) error
+type message interface {
+	size() int
+	typ() byte
+	tag() uint16
+	encode(dst []byte) error
+	decode(src []byte) error
 }
 
-type respFunc func(t Message, r Message, err string)
+type respFunc func(t message, r message, err string)

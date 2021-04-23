@@ -4,28 +4,28 @@ import "encoding/binary"
 
 type Tattach struct {
 	rf    respFunc
-	tag   uint16
+	t     uint16
 	Fid   uint32
 	Afid  uint32
 	Uname string
 	Aname string
 }
 
-func (t *Tattach) Type() byte  { return tattach }
-func (t *Tattach) Tag() uint16 { return t.tag }
+func (t *Tattach) typ() byte  { return tattach }
+func (t *Tattach) tag() uint16 { return t.t }
 
 func (t *Tattach) Respond(r *Rattach, err string) {
 	if r != nil {
-		r.tag = t.tag
+		r.t = t.t
 	}
 	t.rf(t, r, err)
 }
 
-func (t *Tattach) Size() int {
+func (t *Tattach) size() int {
 	return 4 + 4 + 2 + len(t.Uname) + 2 + len(t.Aname)
 }
 
-func (t *Tattach) Encode(b []byte) error {
+func (t *Tattach) encode(b []byte) error {
 	binary.LittleEndian.PutUint32(b, t.Fid)
 	binary.LittleEndian.PutUint32(b[4:], t.Afid)
 	n := putStr(b[8:], t.Uname)
@@ -33,7 +33,7 @@ func (t *Tattach) Encode(b []byte) error {
 	return nil
 }
 
-func (t *Tattach) Decode(b []byte) error {
+func (t *Tattach) decode(b []byte) error {
 	t.Fid = binary.LittleEndian.Uint32(b)
 	t.Afid = binary.LittleEndian.Uint32(b[4:])
 	var n int
@@ -43,9 +43,9 @@ func (t *Tattach) Decode(b []byte) error {
 }
 
 type Rattach struct {
-	tag uint16
+	t uint16
 	Qid
 }
 
-func (r *Rattach) Tag() uint16 { return r.tag }
-func (r *Rattach) Type() byte  { return rattach }
+func (r *Rattach) tag() uint16 { return r.t }
+func (r *Rattach) typ() byte  { return rattach }

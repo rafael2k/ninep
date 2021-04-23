@@ -2,53 +2,52 @@ package ninep
 
 import "encoding/binary"
 
+//Qid is the unique identification for a file.
 type Qid struct {
-	Path uint64
-	Vers uint32
-	Type byte
+	Path uint64 //Unique ID of specific file to a specific server.
+	Vers uint32 //The version of the file, incremented for each change.
+	Type byte   //The type of the file.
 }
 
-func (q *Qid) Size() int { return 8 + 4 + 1 }
+func (q *Qid) size() int { return 8 + 4 + 1 }
 
-func (q *Qid) Encode(b []byte) error {
+func (q *Qid) encode(b []byte) error {
 	b[0] = q.Type
 	binary.LittleEndian.PutUint32(b[1:], q.Vers)
 	binary.LittleEndian.PutUint64(b[5:], q.Path)
 	return nil
 }
 
-func (q *Qid) Decode(data []byte) error {
+func (q *Qid) decode(data []byte) error {
 	q.Type = data[0]
 	q.Vers = binary.LittleEndian.Uint32(data[1:])
 	q.Path = binary.LittleEndian.Uint64(data[5:])
 	return nil
 }
 
+//Dir contains all of the meta information for a file
+//or directory.
 type Dir struct {
-	Type uint16
-	Dev  uint32
 	Qid
-	Mode  uint32
-	Atime uint32
-	Mtime uint32
-	Len   uint64
-	Name  string
-	Uid   string
-	Gid   string
-	Muid  string
+	Mode  uint32 //Unix permissions
+	Atime uint32 //Unix time of last access
+	Mtime uint32 //Unix time of last modification
+	Len   uint64 //Length of file, directories set this to 0
+	Name  string //Filename
+	Uid   string //User Owner
+	Gid   string //Group owner
+	Muid  string //User that last modified this file
 }
 
-func (d *Dir) Size() int {
+func (d *Dir) size() int {
 	return 2 + 2 + 4 + 1 + 4 + 8 + 4 + 4 + 4 + 8 + 2 + len(d.Name) + 2 + len(d.Uid) + 2 + len(d.Gid) + 2 + len(d.Muid)
 }
 
-func (d *Dir) Encode(b []byte) error {
+func (d *Dir) encode(b []byte) error {
 	//the length embedded in to a Dir does not include the
 	//length var itself
-	binary.LittleEndian.PutUint16(b, uint16(d.Size()-2))
-	binary.LittleEndian.PutUint16(b[2:], d.Type)
-	binary.LittleEndian.PutUint32(b[4:], d.Dev)
-	d.Qid.Encode(b[8:])
+	binary.LittleEndian.PutUint16(b, uint16(d.size()-2))
+	d.Qid.encode(b[8:])
 	binary.LittleEndian.PutUint32(b[21:], d.Mode)
 	binary.LittleEndian.PutUint32(b[25:], d.Atime)
 	binary.LittleEndian.PutUint32(b[29:], d.Mtime)
@@ -66,10 +65,8 @@ func (d *Dir) Encode(b []byte) error {
 	return nil
 }
 
-func (d *Dir) Decode(data []byte) error {
-	d.Type = binary.LittleEndian.Uint16(data[2:])
-	d.Dev = binary.LittleEndian.Uint32(data[4:])
-	d.Qid.Decode(data[8:])
+func (d *Dir) decode(data []byte) error {
+	d.Qid.decode(data[8:])
 	d.Mode = binary.LittleEndian.Uint32(data[21:])
 	d.Atime = binary.LittleEndian.Uint32(data[25:])
 	d.Mtime = binary.LittleEndian.Uint32(data[29:])

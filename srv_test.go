@@ -2,6 +2,8 @@ package ninep
 
 import (
 	"fmt"
+	"net"
+	"testing"
 )
 
 type testfs struct {
@@ -73,7 +75,6 @@ func (e *testfs) Clunk(t *Tclunk, q *Qid)   { t.Respond(nil, "not implemented") 
 func (e *testfs) Create(t *Tcreate, q *Qid) { t.Respond(nil, "not implemented") }
 
 //works but needs to be made automatic
-/*
 func TestSrv(t *testing.T) {
 	i := 0
 	srv := NewSrv(func() FS { i++; return &testfs{i: i} })
@@ -89,4 +90,3 @@ func TestSrv(t *testing.T) {
 	go srv.writeLoop(c)
 	srv.readLoop(c)
 }
-*/
