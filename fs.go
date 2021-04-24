@@ -1,5 +1,7 @@
 package ninep
 
+import "errors"
+
 //FS is the interface that 9p servers must satisfy to be used
 //with Srv. Each function that accepts a T* message
 //is expected to call T*'s Respond method.
@@ -48,3 +50,51 @@ type FS interface {
 
 //See the Srv documentation
 type FSMaker func() FS
+
+//NopFS is a filesystem that can simply errors
+//on each request message. NopFS can be
+//embedded to respond to request types the
+//server does not plan to support.
+type NopFS struct{}
+
+var errNotImpl = errors.New("not implemented")
+
+func (n *NopFS) Attach(t *Tattach) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Walk(cur *Qid, next string) *Qid {
+	return nil
+}
+
+func (n *NopFS) Create(t *Tcreate, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Open(t *Topen, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Read(t *Tread, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Write(t *Twrite, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Stat(t *Tstat, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Wstat(t *Twstat, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Remove(t *Tremove, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}
+
+func (n *NopFS) Clunk(t *Tclunk, q *Qid) {
+	t.Respond(nil, errNotImpl)
+}

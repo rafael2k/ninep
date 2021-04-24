@@ -14,7 +14,7 @@ func getStr(b []byte) (int, string) {
 	return int(size) + 2, string(b[2 : 2+size])
 }
 
-//ReadBuf is a halper function that
+//ReadBuf is a helper function that
 //takes the offset and count specified
 //within the Tread requests and uses
 //them to slice b and respond.

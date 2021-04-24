@@ -8,6 +8,7 @@ import (
 )
 
 type testfs struct {
+	NopFS
 	i     int
 	msg   []byte
 	rootD Dir
@@ -70,14 +71,6 @@ func (e *testfs) Stat(t *Tstat, q *Qid) {
 		t.Respond(nil, errNoFile)
 	}
 }
-
-var errNotImpl = errors.New("not implemented")
-
-func (e *testfs) Write(t *Twrite, q *Qid)   { t.Respond(nil, errNotImpl) }
-func (e *testfs) Wstat(t *Twstat, q *Qid)   { t.Respond(nil, errNotImpl) }
-func (e *testfs) Remove(t *Tremove, q *Qid) { t.Respond(nil, errNotImpl) }
-func (e *testfs) Clunk(t *Tclunk, q *Qid)   { t.Respond(nil, errNotImpl) }
-func (e *testfs) Create(t *Tcreate, q *Qid) { t.Respond(nil, errNotImpl) }
 
 //works but needs to be made automatic
 func TestSrv(t *testing.T) {
