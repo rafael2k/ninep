@@ -1,5 +1,7 @@
 package ninep
 
+//go:generate go run genproto.go
+
 const (
 	//byte codes for each 9p message type
 	tversion = iota + 100
@@ -36,8 +38,8 @@ type message interface {
 	size() int
 	typ() byte
 	tag() uint16
-	encode(dst []byte) error
-	decode(src []byte) error
+	encode(dst []byte)
+	decode(src []byte)
 }
 
 type respFunc func(t message, r message, err string)

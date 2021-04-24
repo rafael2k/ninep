@@ -129,12 +129,8 @@ func (s *Srv) writeLoop(to io.Writer) {
 		binary.LittleEndian.PutUint32(b, l)
 		b[4] = m.typ()
 		binary.LittleEndian.PutUint16(b[5:], m.tag())
-		err := m.encode(b[7:])
-		if err != nil {
-			log.Println("writeLoop:", err)
-			continue
-		}
-		if _, err = to.Write(b); err != nil {
+		m.encode(b[7:])
+		if _, err := to.Write(b); err != nil {
 			log.Fatal("writeLoop:", err)
 		}
 	}
@@ -155,31 +151,31 @@ func (s *Srv) respFunc() respFunc {
 			//tag can be used again.
 			//TODO: do this earlier and murder the request in flight
 			delete(s.flushed, t.tag())
-			s.ch <- &Rflush{t: t.tag()}
+			s.ch <- &_Rflush{tg: t.tag()}
 			s.flushl.Unlock()
 			return
 		}
 		s.flushl.Unlock()
 		if err != "" {
-			s.ch <- &Rerror{t: t.tag(), Err: err}
+			s.ch <- &Rerror{tg: t.tag(), Ename: err}
 			return
 		}
 		switch v := r.(type) {
-		case *Rversion, *Rflush, *Rread, *Rwrite, *Rclunk, *Rremove, *Rstat, *Rwstat:
+		case *Rversion, *_Rflush, *Rread, *Rwrite, *Rclunk, *Rremove, *Rstat, *Rwstat:
 		case *Rattach:
 			ta := t.(*Tattach)
-			s.setQid(ta.Fid, v.Qid)
+			s.setQid(ta.fid, v.Qid)
 		case *Rauth:
 			ta := t.(*Tauth)
-			s.setQid(ta.Afid, v.Qid)
+			s.setQid(ta.afid, v.Qid)
 		case *Rcreate:
 			tc := t.(*Tcreate)
-			s.setQid(tc.Fid, v.Qid)
+			s.setQid(tc.fid, v.Qid)
 		case *Ropen:
 			tp := t.(*Topen)
-			s.setQid(tp.Fid, v.Qid)
-		case *Rwalk:
-			s.rwalk(t.(*Twalk), v)
+			s.setQid(tp.fid, v.Qid)
+		case *_Rwalk:
+			s.rwalk(t.(*_Twalk), v)
 			return
 		default:
 			panic("missing case")
@@ -204,109 +200,110 @@ func (s *Srv) readLoop(from io.Reader) {
 		}
 		switch typ {
 		case tversion:
-			t := &Tversion{rf: s.rf, Version: Version{t: tag}}
+			t := &Tversion{rf: s.rf, tg: tag}
 			t.decode(b)
 			s.version(t)
 		case tauth:
-			t := &Tauth{rf: s.rf, t: tag}
+			t := &Tauth{rf: s.rf, tg: tag}
 			t.decode(b)
-			t.Respond(nil, "authentication not required")
+			t.RespondString(nil, "authentication not required")
 		case tattach:
-			t := &Tattach{rf: s.rf, t: tag}
+			t := &Tattach{rf: s.rf, tg: tag}
 			t.decode(b)
-			fs := s.newSession(t.Fid)
+			fs := s.newSession(t.fid)
 			fs.Attach(t)
 		case twalk:
-			t := &Twalk{rf: s.rf, t: tag}
+			t := &_Twalk{rf: s.rf, tg: tag}
 			t.decode(b)
 			s.twalk(t)
 		case tcreate:
-			t := &Tcreate{rf: s.rf, t: tag}
+			t := &Tcreate{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Create(t, q)
 			}
 		case topen:
-			t := &Topen{rf: s.rf, t: tag}
+			t := &Topen{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Open(t, q)
 			}
 		case twrite:
-			t := &Twrite{rf: s.rf, t: tag}
+			t := &Twrite{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Write(t, q)
 			}
 		case tread:
-			t := &Tread{rf: s.rf, t: tag}
+			t := &Tread{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Read(t, q)
 			}
 		case tstat:
-			t := &Tstat{rf: s.rf, t: tag}
+			t := &Tstat{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Stat(t, q)
 			}
 		case twstat:
-			t := &Twstat{rf: s.rf, t: tag}
+			t := &Twstat{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Wstat(t, q)
 			}
 		case tremove:
-			t := &Tremove{rf: s.rf, t: tag}
+			t := &Tremove{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Remove(t, q)
 			}
 		case tclunk:
-			t := &Tclunk{rf: s.rf, t: tag}
+			t := &Tclunk{rf: s.rf, tg: tag}
 			t.decode(b)
-			if q, fs := s.getSess(t, t.Fid); q != nil {
+			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Clunk(t, q)
 			}
 		case tflush:
-			t := &Tflush{rf: s.rf, t: tag}
+			t := &_Tflush{rf: s.rf, tg: tag}
 			t.decode(b)
 			s.flushl.Lock()
-			s.flushed[t.t] = struct{}{}
+			s.flushed[t.tg] = struct{}{}
 			s.flushl.Unlock()
-			t.Respond(&Rflush{}, "")
+			t.Respond(&_Rflush{}, nil)
 		}
 	}
 }
 
 const notag = 65535
+const Ninep2000 = "9P2000"
 
 func (s *Srv) version(t *Tversion) {
-	if t.Version.Version != Ninep2000 {
-		t.Respond(nil, "version != 9P2000")
+	if t.Version != Ninep2000 {
+		t.RespondString(nil, "version != 9P2000")
 		return
 	}
-	if t.t != notag {
-		t.Respond(nil, "version: protocol botch: tag != NOTAG")
+	if t.tg != notag {
+		t.RespondString(nil, "version: protocol botch: tag != NOTAG")
 		return
 	}
-	s.msize = int(t.Version.IOUnit)
-	t.Respond(&Rversion{Version: t.Version}, "")
+	s.msize = int(t.Msize)
+	t.Respond(&Rversion{Version: t.Version, Msize: t.Msize}, nil)
 }
 
-func (s *Srv) twalk(t *Twalk) {
+func (s *Srv) twalk(t *_Twalk) {
 	s.fml.RLock()
-	start, ok := s.fm[t.Fid]
+	start, ok := s.fm[t.fid]
 	s.fml.RUnlock()
 	if !ok {
-		t.Respond(nil, "start fid invalid")
+		t.RespondString(nil, "start fid invalid")
 		return
 	}
 	s.sessl.RLock()
-	fs, ok := s.sessions[t.Fid]
+	fs, ok := s.sessions[t.fid]
 	s.sessl.RUnlock()
 	if !ok {
-		t.Respond(nil, "start fid invalid")
+		t.RespondString(nil, "start fid invalid")
 		return
 	}
 	cur := &start
@@ -319,31 +316,31 @@ func (s *Srv) twalk(t *Twalk) {
 		out = append(out, *n)
 		cur = n
 	}
-	t.Respond(&Rwalk{Qids: out}, "")
+	t.Respond(&_Rwalk{Qid: out}, nil)
 }
 
-func (s *Srv) rwalk(t *Twalk, r *Rwalk) {
+func (s *Srv) rwalk(t *_Twalk, r *_Rwalk) {
 	s.sessl.Lock()
-	os, ok := s.sessions[t.Fid]
+	os, ok := s.sessions[t.fid]
 	if !ok {
 		s.sessl.Unlock()
-		s.ch <- &Rerror{t: t.t, Err: "walk: oldfid does not exist"}
+		s.ch <- &Rerror{tg: t.tg, Ename: "walk: oldfid does not exist"}
 		return
 	}
-	s.sessions[t.NewFid] = os
+	s.sessions[t.newfid] = os
 	s.sessl.Unlock()
 	s.fml.Lock()
 	if len(t.Names) == 0 {
-		oq, ok := s.fm[t.Fid]
+		oq, ok := s.fm[t.fid]
 		if !ok {
 			s.fml.Unlock()
-			s.ch <- &Rerror{t: t.t, Err: "walk: oldfid does not exist"}
+			s.ch <- &Rerror{tg: t.tg, Ename: "walk: oldfid does not exist"}
 			return
 		}
-		s.fm[t.NewFid] = oq
+		s.fm[t.newfid] = oq
 	} else {
-		newq := r.Qids[len(r.Qids)-1]
-		s.fm[t.NewFid] = newq
+		newq := r.Qid[len(r.Qid)-1]
+		s.fm[t.newfid] = newq
 	}
 	s.fml.Unlock()
 	s.ch <- r
