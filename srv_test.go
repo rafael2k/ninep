@@ -27,9 +27,9 @@ func (e *testfs) Attach(t *Tattach) {
 		Muid: "moody",
 	}
 	e.rootD = Dir{
-		Qid:  Qid{0, 0, 0x80},
+		Qid:  Qid{0, 0, QTDir},
 		Name: "/",
-		Mode: 0x80000000 | 0777,
+		Mode: DMDir | 0777,
 		Uid:  "moody",
 		Gid:  "moody",
 		Muid: "moody",

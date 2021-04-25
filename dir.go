@@ -2,6 +2,17 @@ package ninep
 
 import "encoding/binary"
 
+const (
+	//Bits for Qid.Type
+	QTDir    = 0x80 //Directory
+	QTAppend = 0x40 //Append only
+	QTExcl   = 0x20 //Exclusive use
+	QTMount  = 0x10 //Mounted channel
+	QTAuth   = 0x08 //Auth file
+	QTTemp   = 0x04 //Non WORM backed file
+	QTFile   = 0    //Regular file
+)
+
 //Qid is the unique identification for a file.
 type Qid struct {
 	Path uint64 //Unique ID of specific file to a specific server.
@@ -24,6 +35,21 @@ func (q *Qid) decode(data []byte) error {
 	q.Path = binary.LittleEndian.Uint64(data[5:])
 	return nil
 }
+
+const (
+	//Special bits for Dir.Mode
+	DMDir    = 0x80000000 //Directory
+	DMAppend = 0x40000000 //Append only
+	DMExcl   = 0x20000000 //Exclusive use
+	DMMount  = 0x10000000 //Mounted channel
+	DMAuth   = 0x08000000 //Auth file
+	DMTmp    = 0x04000000 //Non WORM backed file
+
+	//Unix permissions in Dir.Mode, 3 sets for user, group and other.
+	DMRead  = 0x4
+	DMWrite = 0x2
+	DMExec  = 0x1
+)
 
 //Dir contains all of the meta information for a file
 //or directory.
