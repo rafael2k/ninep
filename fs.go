@@ -51,7 +51,7 @@ type FS interface {
 //See the Srv documentation
 type FSMaker func() FS
 
-//NopFS is a filesystem that can simply errors
+//NopFS is a filesystem that simply errors
 //on each request message. NopFS can be
 //embedded to respond to request types the
 //server does not plan to support.
