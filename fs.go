@@ -57,7 +57,7 @@ type NopFS struct{}
 var errNotImpl = errors.New("not implemented")
 
 func (n *NopFS) Attach(t *Tattach) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Walk(cur *Qid, next string) *Qid {
@@ -65,33 +65,33 @@ func (n *NopFS) Walk(cur *Qid, next string) *Qid {
 }
 
 func (n *NopFS) Create(t *Tcreate, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Open(t *Topen, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Read(t *Tread, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Write(t *Twrite, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Stat(t *Tstat, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Wstat(t *Twstat, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Remove(t *Tremove, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }
 
 func (n *NopFS) Clunk(t *Tclunk, q *Qid) {
-	t.Respond(nil, errNotImpl)
+	t.Err(errNotImpl)
 }

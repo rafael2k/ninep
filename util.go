@@ -22,13 +22,13 @@ func ReadBuf(t *Tread, b []byte) {
 	count := int(t.Count)
 	off := int(t.Offset)
 	if off >= len(b) {
-		t.Respond(&Rread{Data: []byte{}}, nil)
+		t.Respond([]byte{})
 		return
 	}
 	if off+count > len(b) {
 		count = len(b) - off
 	}
-	t.Respond(&Rread{Data: b[off : off+count]}, nil)
+	t.Respond(b[off : off+count])
 }
 
 //ReadDir is a helper function that

@@ -6,7 +6,7 @@ import (
 )
 
 func TestVersion(t *testing.T) {
-	v := &Tversion{rf: nil, tg: 0, Msize: 8192, Version: Ninep2000}
+	v := &_Tversion{rf: nil, tg: 0, Msize: 8192, Version: Ninep2000}
 	b := make([]byte, v.size())
 	v.encode(b)
 
@@ -17,7 +17,7 @@ func TestVersion(t *testing.T) {
 		t.Fatal("mismatch from plan9 generated")
 	}
 
-	v2 := &Rversion{}
+	v2 := &_Rversion{}
 	v2.decode(b)
 
 	if v.Version != v2.Version {

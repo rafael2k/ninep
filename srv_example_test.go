@@ -37,7 +37,7 @@ func (e *myfs) Attach(t *ninep.Tattach) {
 		Gid:  "moody",
 		Muid: "moody",
 	}
-	t.Respond(&ninep.Rattach{Qid: e.rootD.Qid}, nil)
+	t.Respond(&e.rootD.Qid)
 }
 
 func (e *myfs) Walk(cur *ninep.Qid, next string) *ninep.Qid {
@@ -48,7 +48,7 @@ func (e *myfs) Walk(cur *ninep.Qid, next string) *ninep.Qid {
 }
 
 func (e *myfs) Open(t *ninep.Topen, q *ninep.Qid) {
-	t.Respond(&ninep.Ropen{Qid: *q, Iounit: 8192}, nil)
+	t.Respond(q, 8192)
 }
 
 var errNoFile = errors.New("no such file or directory")
@@ -60,18 +60,18 @@ func (e *myfs) Read(t *ninep.Tread, q *ninep.Qid) {
 	case 1:
 		ninep.ReadBuf(t, e.msg)
 	default:
-		t.Respond(nil, errNoFile)
+		t.Err(errNoFile)
 	}
 }
 
 func (e *myfs) Stat(t *ninep.Tstat, q *ninep.Qid) {
 	switch q.Path {
 	case 0:
-		t.Respond(&ninep.Rstat{Dir: e.rootD}, nil)
+		t.Respond(&e.rootD)
 	case 1:
-		t.Respond(&ninep.Rstat{Dir: e.fileD}, nil)
+		t.Respond(&e.fileD)
 	default:
-		t.Respond(nil, errNoFile)
+		t.Err(errNoFile)
 	}
 }
 

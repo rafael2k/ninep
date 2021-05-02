@@ -18,7 +18,7 @@ type Srv struct {
 	rf respFunc
 
 	//fid->Qid management
-	fm  map[uint32]Qid
+	fm  map[uint32]*Qid
 	fml *sync.RWMutex
 
 	//req management
@@ -41,7 +41,7 @@ func NewSrv(fsf FSMaker) *Srv {
 	s := &Srv{
 		ch: make(chan message),
 
-		fm:  make(map[uint32]Qid),
+		fm:  make(map[uint32]*Qid),
 		fml: &sync.RWMutex{},
 
 		flushed: make(map[uint16]struct{}),
@@ -108,10 +108,10 @@ func (s *Srv) getSess(t message, fid uint32) (*Qid, FS) {
 		//fool me twice, shame on me
 		panic("inconsistant state between qid and sess mapping")
 	}
-	return &qid, fs
+	return qid, fs
 }
 
-func (s *Srv) setQid(fid uint32, q Qid) {
+func (s *Srv) setQid(fid uint32, q *Qid) {
 	s.fml.Lock()
 	s.fm[fid] = q
 	s.fml.Unlock()
@@ -157,21 +157,21 @@ func (s *Srv) respFunc() respFunc {
 		}
 		s.flushl.Unlock()
 		if err != "" {
-			s.ch <- &Rerror{tg: t.tag(), Ename: err}
+			s.ch <- &_Rerror{tg: t.tag(), Ename: err}
 			return
 		}
 		switch v := r.(type) {
-		case *Rversion, *_Rflush, *Rread, *Rwrite, *Rclunk, *Rremove, *Rstat, *Rwstat:
-		case *Rattach:
+		case *_Rversion, *_Rflush, *_Rread, *_Rwrite, *_Rclunk, *_Rremove, *_Rstat, *_Rwstat:
+		case *_Rattach:
 			ta := t.(*Tattach)
 			s.setQid(ta.fid, v.Qid)
-		case *Rauth:
+		case *_Rauth:
 			ta := t.(*Tauth)
 			s.setQid(ta.afid, v.Qid)
-		case *Rcreate:
+		case *_Rcreate:
 			tc := t.(*Tcreate)
 			s.setQid(tc.fid, v.Qid)
-		case *Ropen:
+		case *_Ropen:
 			tp := t.(*Topen)
 			s.setQid(tp.fid, v.Qid)
 		case *_Rwalk:
@@ -200,13 +200,13 @@ func (s *Srv) readLoop(from io.Reader) {
 		}
 		switch typ {
 		case tversion:
-			t := &Tversion{rf: s.rf, tg: tag}
+			t := &_Tversion{rf: s.rf, tg: tag}
 			t.decode(b)
 			s.version(t)
 		case tauth:
 			t := &Tauth{rf: s.rf, tg: tag}
 			t.decode(b)
-			t.RespondString(nil, "authentication not required")
+			t.StrErr("authentication not required")
 		case tattach:
 			t := &Tattach{rf: s.rf, tg: tag}
 			t.decode(b)
@@ -270,7 +270,7 @@ func (s *Srv) readLoop(from io.Reader) {
 			s.flushl.Lock()
 			s.flushed[t.tg] = struct{}{}
 			s.flushl.Unlock()
-			t.Respond(&_Rflush{}, nil)
+			t.Respond()
 		}
 	}
 }
@@ -278,17 +278,17 @@ func (s *Srv) readLoop(from io.Reader) {
 const notag = 65535
 const Ninep2000 = "9P2000"
 
-func (s *Srv) version(t *Tversion) {
+func (s *Srv) version(t *_Tversion) {
 	if t.Version != Ninep2000 {
-		t.RespondString(nil, "version != 9P2000")
+		t.StrErr("version != 9P2000")
 		return
 	}
 	if t.tg != notag {
-		t.RespondString(nil, "version: protocol botch: tag != NOTAG")
+		t.StrErr("version: protocol botch: tag != NOTAG")
 		return
 	}
 	s.msize = int(t.Msize)
-	t.Respond(&Rversion{Version: t.Version, Msize: t.Msize}, nil)
+	t.Respond(t.Msize, t.Version)
 }
 
 func (s *Srv) twalk(t *_Twalk) {
@@ -296,17 +296,17 @@ func (s *Srv) twalk(t *_Twalk) {
 	start, ok := s.fm[t.fid]
 	s.fml.RUnlock()
 	if !ok {
-		t.RespondString(nil, "start fid invalid")
+		t.StrErr("start fid invalid")
 		return
 	}
 	s.sessl.RLock()
 	fs, ok := s.sessions[t.fid]
 	s.sessl.RUnlock()
 	if !ok {
-		t.RespondString(nil, "start fid invalid")
+		t.StrErr("start fid invalid")
 		return
 	}
-	cur := &start
+	cur := start
 	var out []Qid
 	for i := range t.Names {
 		n := fs.Walk(cur, t.Names[i])
@@ -316,7 +316,7 @@ func (s *Srv) twalk(t *_Twalk) {
 		out = append(out, *n)
 		cur = n
 	}
-	t.Respond(&_Rwalk{Qid: out}, nil)
+	t.Respond(out)
 }
 
 func (s *Srv) rwalk(t *_Twalk, r *_Rwalk) {
@@ -324,7 +324,7 @@ func (s *Srv) rwalk(t *_Twalk, r *_Rwalk) {
 	os, ok := s.sessions[t.fid]
 	if !ok {
 		s.sessl.Unlock()
-		s.ch <- &Rerror{tg: t.tg, Ename: "walk: oldfid does not exist"}
+		s.ch <- &_Rerror{tg: t.tg, Ename: "walk: oldfid does not exist"}
 		return
 	}
 	s.sessions[t.newfid] = os
@@ -334,13 +334,13 @@ func (s *Srv) rwalk(t *_Twalk, r *_Rwalk) {
 		oq, ok := s.fm[t.fid]
 		if !ok {
 			s.fml.Unlock()
-			s.ch <- &Rerror{tg: t.tg, Ename: "walk: oldfid does not exist"}
+			s.ch <- &_Rerror{tg: t.tg, Ename: "walk: oldfid does not exist"}
 			return
 		}
 		s.fm[t.newfid] = oq
 	} else {
 		newq := r.Qid[len(r.Qid)-1]
-		s.fm[t.newfid] = newq
+		s.fm[t.newfid] = &newq
 	}
 	s.fml.Unlock()
 	s.ch <- r
