@@ -338,6 +338,10 @@ func (s *Srv) rwalk(t *_Twalk, r *_Rwalk) {
 			return
 		}
 		s.fm[t.newfid] = oq
+	} else if len(r.Qid) == 0 {
+		s.fml.Unlock()
+		s.ch <- &_Rerror{tg: t.tg, Ename: "directory entry not found"}
+		return
 	} else {
 		newq := r.Qid[len(r.Qid)-1]
 		s.fm[t.newfid] = &newq
