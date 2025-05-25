@@ -37,16 +37,27 @@ func ReadBuf(t *Tread, b []byte) {
 //contain all of the files within the
 //directory.
 func ReadDir(t *Tread, dirs []Dir) {
-	//This sucks
-	size := 0
-	for _, d := range dirs {
-		size += d.size()
+	// This still sucks.
+	bufSize := 0
+	start := 0
+	for n := 0; n < int(t.Offset) && start < len(dirs); {
+		n += dirs[start].size()
+		start++
 	}
-	b := make([]byte, size)
+	end := start
+	for end < len(dirs) {
+		n := dirs[end].size()
+		if bufSize+n > int(t.Count) {
+			break
+		}
+		bufSize += n
+		end++
+	}
+	b := make([]byte, bufSize)
 	n := 0
-	for _, d := range dirs {
-		d.encode(b[n:])
-		n += d.size()
+	for i := start; i < end; i++ {
+		dirs[i].encode(b[n:])
+		n += dirs[i].size()
 	}
-	ReadBuf(t, b)
+	t.Respond(b)
 }
