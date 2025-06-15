@@ -189,14 +189,20 @@ func (s *Srv) readLoop(from io.Reader) {
 	defer close(s.ch)
 	for {
 		if _, err := io.ReadFull(from, sb[:]); err != nil {
-			log.Fatal("dispatchreq short read, connection state likely borked:", err)
+			if err != io.EOF {
+				log.Println("readLoop: short read: ", err)
+			}
+			return
 		}
 		size := binary.LittleEndian.Uint32(sb[:])
 		typ := sb[4]
 		tag := binary.LittleEndian.Uint16(sb[5:])
 		b := make([]byte, size-headersize)
 		if _, err := io.ReadFull(from, b); err != nil {
-			log.Fatal("dispatchreq short read, connection state likely borked:", err)
+			if err != io.EOF {
+				log.Println("readLoop: short read: ", err)
+			}
+			return
 		}
 		switch typ {
 		case tversion:
