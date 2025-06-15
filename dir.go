@@ -13,7 +13,7 @@ const (
 	QTFile   = 0    //Regular file
 )
 
-//Qid is the unique identification for a file.
+// Qid is the unique identification for a file.
 type Qid struct {
 	Path uint64 //Unique ID of specific file to a specific server.
 	Vers uint32 //The version of the file, incremented for each change.
@@ -51,8 +51,8 @@ const (
 	DMExec  = 0x1
 )
 
-//Dir contains all of the meta information for a file
-//or directory.
+// Dir contains all of the meta information for a file
+// or directory.
 type Dir struct {
 	Qid
 	Mode  uint32 //Unix permissions

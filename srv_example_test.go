@@ -8,8 +8,8 @@ import (
 	"git.sr.ht/~moody/ninep"
 )
 
-//Embed NopFS to cover message types we dont plan
-//to support.
+// Embed NopFS to cover message types we dont plan
+// to support.
 type myfs struct {
 	ninep.NopFS
 	i     int

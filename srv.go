@@ -8,9 +8,9 @@ import (
 	"sync"
 )
 
-//Srv handles the marshalling and session management
-//for a FS. Setting Chatty9P to true will cause message
-//string representations to be printed to stderr.
+// Srv handles the marshalling and session management
+// for a FS. Setting Chatty9P to true will cause message
+// string representations to be printed to stderr.
 type Srv struct {
 	msize int
 
@@ -33,10 +33,10 @@ type Srv struct {
 	Chatty9P bool
 }
 
-//NewSrv allocates a new Srv struct. For each new session
-//a new FS is substantiated through the fsf function,
-//this allows the FS to store session specific
-//state like attached usernames.
+// NewSrv allocates a new Srv struct. For each new session
+// a new FS is substantiated through the fsf function,
+// this allows the FS to store session specific
+// state like attached usernames.
 func NewSrv(fsf FSMaker) *Srv {
 	s := &Srv{
 		ch: make(chan message),
@@ -55,15 +55,15 @@ func NewSrv(fsf FSMaker) *Srv {
 	return s
 }
 
-//ServeIO start the Srv using the arguments
-//as input and output for messages.
+// ServeIO start the Srv using the arguments
+// as input and output for messages.
 func (s *Srv) ServeIO(r io.Reader, w io.Writer) {
 	go s.writeLoop(w)
 	s.readLoop(r)
 }
 
-//Serve accepts new conenctions and spins off
-//a goroutine for each new connection made.
+// Serve accepts new conenctions and spins off
+// a goroutine for each new connection made.
 func (s *Srv) Serve(l net.Listener) error {
 	for {
 		c, err := l.Accept()
@@ -74,9 +74,9 @@ func (s *Srv) Serve(l net.Listener) error {
 	}
 }
 
-//ListenAndServe is a helper function that wraps Serve
-//that listens on the specific port before calling
-//Serve.
+// ListenAndServe is a helper function that wraps Serve
+// that listens on the specific port before calling
+// Serve.
 func (s *Srv) ListenAndServe(port string) error {
 	l, err := net.Listen("tcp", port)
 	if err != nil {
@@ -136,9 +136,9 @@ func (s *Srv) writeLoop(to io.Writer) {
 	}
 }
 
-//Returns a callback function that can be used
-//for T* messages, checks for flushed messages
-//and caches fid <-> qid relations.
+// Returns a callback function that can be used
+// for T* messages, checks for flushed messages
+// and caches fid <-> qid relations.
 func (s *Srv) respFunc() respFunc {
 	return func(t message, r message, err string) {
 		if s.Chatty9P {

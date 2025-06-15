@@ -14,10 +14,10 @@ func getStr(b []byte) (int, string) {
 	return int(size) + 2, string(b[2 : 2+size])
 }
 
-//ReadBuf is a helper function that
-//takes the offset and count specified
-//within the Tread requests and uses
-//them to slice b and respond.
+// ReadBuf is a helper function that
+// takes the offset and count specified
+// within the Tread requests and uses
+// them to slice b and respond.
 func ReadBuf(t *Tread, b []byte) {
 	count := int(t.Count)
 	off := int(t.Offset)
@@ -31,11 +31,11 @@ func ReadBuf(t *Tread, b []byte) {
 	t.Respond(b[off : off+count])
 }
 
-//ReadDir is a helper function that
-//is used to respond to Tread messages
-//on directories. The dirs slice should
-//contain all of the files within the
-//directory.
+// ReadDir is a helper function that
+// is used to respond to Tread messages
+// on directories. The dirs slice should
+// contain all of the files within the
+// directory.
 func ReadDir(t *Tread, dirs []Dir) {
 	// This still sucks.
 	bufSize := 0

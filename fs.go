@@ -2,13 +2,13 @@ package ninep
 
 import "errors"
 
-//FS is the interface that 9p servers must satisfy to be used
-//with Srv. Each function that accepts a T* message
-//is expected to call T*'s Respond method.
-//Respond takes the corespdonding R* message and
-//err string. If the err string is non empty then a Rerror is
-//sent to the client with the string included as the error message
-//instead.
+// FS is the interface that 9p servers must satisfy to be used
+// with Srv. Each function that accepts a T* message
+// is expected to call T*'s Respond method.
+// Respond takes the corespdonding R* message and
+// err string. If the err string is non empty then a Rerror is
+// sent to the client with the string included as the error message
+// instead.
 type FS interface {
 	//Attach is the first message sent on a session, for which
 	//the root Qid should be returned.
@@ -45,13 +45,13 @@ type FS interface {
 	Clunk(t *Tclunk, q *Qid)
 }
 
-//See the Srv documentation
+// See the Srv documentation
 type FSMaker func() FS
 
-//NopFS is a filesystem that simply errors
-//on each request message. NopFS can be
-//embedded to respond to request types the
-//server does not plan to support.
+// NopFS is a filesystem that simply errors
+// on each request message. NopFS can be
+// embedded to respond to request types the
+// server does not plan to support.
 type NopFS struct{}
 
 var errNotImpl = errors.New("not implemented")
