@@ -253,7 +253,7 @@ func (s *Srv) readLoop(from io.Reader) {
 				fs.Stat(t, q)
 			}
 		case twstat:
-			t := &Twstat{rf: s.rf, tg: tag}
+			t := &Twstat{rf: s.rf, tg: tag, Dir: &Dir{}}
 			t.decode(b)
 			if q, fs := s.getSess(t, t.fid); q != nil {
 				fs.Wstat(t, q)
